@@ -1,0 +1,65 @@
+name: Build B-Line SYCL
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'codex/b-line-*']
+    paths: [toolboxes/Dockerfile.bline, .github/workflows/build_bline.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: b70-bline-release
+  cancel-in-progress: false
+
+env:
+  IMAGE: docker.io/kyuz0/intel-b70-ai-toolboxes
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out B-Line v1.4.5
+        uses: actions/checkout@v4
+        with:
+          repository: nxtlvlyt/b-line
+          ref: f5a759a1249cbe566c1325f4b8aca3c8525b7610
+          persist-credentials: false
+          path: upstream
+      - name: Free runner build space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/main'
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build candidate
+        uses: docker/build-push-action@v6
+        with:
+          context: upstream
+          file: toolboxes/Dockerfile.bline
+          platforms: linux/amd64
+          load: true
+          cache-from: type=gha,scope=bline-sycl
+          cache-to: type=gha,scope=bline-sycl,mode=min
+          tags: b70-bline:candidate
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Verify packaged launchers and linked runtime
+        run: |
+          docker run --rm b70-bline:candidate bline-server --help
+          docker run --rm b70-bline:candidate bash -ec 'source scripts/oneapi-env.sh; source scripts/b70/env-neo.sh; ldd build/bline-server > /tmp/linked; cat /tmp/linked; ! grep -q "not found" /tmp/linked'
+      - name: Publish immutable and channel tags
+        if: github.ref == 'refs/heads/main'
+        run: |
+          docker tag b70-bline:candidate "$IMAGE:bline-sycl-${GITHUB_SHA}"
+          docker push "$IMAGE:bline-sycl-${GITHUB_SHA}"
+          docker tag b70-bline:candidate "$IMAGE:bline-sycl"
+          docker push "$IMAGE:bline-sycl"
