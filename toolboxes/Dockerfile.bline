@@ -14,4 +14,6 @@ RUN ["/bin/bash", "-c", "source scripts/oneapi-env.sh && export PATH=/opt/neo-bi
 RUN printf '%s\n' '#!/bin/bash' 'source /opt/xenithium/scripts/oneapi-env.sh || exit 1' 'source /opt/xenithium/scripts/b70/env-neo.sh || exit 1' 'exec /opt/xenithium/build/bline-server "$@"' > /usr/local/bin/bline-server && chmod 755 /usr/local/bin/bline-server && bline-server --help
 RUN find /opt/intel/oneapi/umf -name libumf.so.1 -printf "%h\n" | sort -u > /etc/ld.so.conf.d/bline-umf.conf && test -s /etc/ld.so.conf.d/bline-umf.conf && ldconfig && ldd /opt/intel/oneapi/compiler/2026.2/lib/libur_adapter_level_zero.so.0 > /tmp/adapter.ldd && ! grep -q "not found" /tmp/adapter.ldd
 RUN cp /etc/OpenCL/vendors/intel64.icd "$NEO_DIR/ocd/"
+# Toolbx creates the host account at UID 1000.
+RUN if getent passwd ubuntu >/dev/null; then test "$(id -u ubuntu)" = 1000 && userdel -r ubuntu; fi && ! getent passwd 1000
 CMD ["/bin/bash"]
