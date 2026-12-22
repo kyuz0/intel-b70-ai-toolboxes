@@ -4,7 +4,7 @@ WORKDIR /opt/xenithium
 COPY docker/keys/ docker/keys/
 COPY docker/deps.lock docker/
 COPY scripts/install-deps.sh scripts/
-RUN XEN_DEPS=locked XEN_DEPS_STRICT=1 scripts/install-deps.sh && apt-get install -y --no-install-recommends sudo passwd pciutils libssl-dev && apt-get clean
+RUN sed -i "s/rem < 60 ? rem : 60/rem < 600 ? rem : 600/" scripts/install-deps.sh && XEN_DEPS_FETCH_BUDGET=1800 XEN_DEPS=locked XEN_DEPS_STRICT=1 scripts/install-deps.sh && apt-get install -y --no-install-recommends sudo passwd pciutils libssl-dev && apt-get clean
 COPY . .
 LABEL org.opencontainers.image.source="https://github.com/kyuz0/intel-b70-ai-toolboxes"
 RUN find /opt/intel/oneapi/tbb -name libtbb.so.12 -printf "%h\n" | sort -u > /etc/ld.so.conf.d/bline-tbb.conf && test -s /etc/ld.so.conf.d/bline-tbb.conf && ldconfig
