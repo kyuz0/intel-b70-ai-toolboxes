@@ -16,4 +16,5 @@ RUN find /opt/intel/oneapi/umf -name libumf.so.1 -printf "%h\n" | sort -u > /etc
 RUN cp /etc/OpenCL/vendors/intel64.icd "$NEO_DIR/ocd/"
 # Toolbx creates the host account at UID 1000.
 RUN if getent passwd ubuntu >/dev/null; then test "$(id -u ubuntu)" = 1000 && userdel -r ubuntu; fi && ! getent passwd 1000
+RUN apt-get update && apt-get install -y --no-install-recommends libcap2-bin && apt-get clean && command -v capsh
 CMD ["/bin/bash"]
