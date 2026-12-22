@@ -1,0 +1,15 @@
+FROM docker.io/library/ubuntu:26.04
+ENV DEBIAN_FRONTEND=noninteractive XEN_ONEAPI=/opt/intel/oneapi/2026.2
+WORKDIR /opt/xenithium
+COPY docker/keys/ docker/keys/
+COPY docker/deps.lock docker/
+COPY scripts/install-deps.sh scripts/
+RUN XEN_DEPS=locked XEN_DEPS_STRICT=1 scripts/install-deps.sh && apt-get install -y --no-install-recommends sudo passwd pciutils libssl-dev && apt-get clean
+COPY . .
+LABEL org.opencontainers.image.source="https://github.com/kyuz0/intel-b70-ai-toolboxes"
+RUN find /opt/intel/oneapi/tbb -name libtbb.so.12 -printf "%h\n" | sort -u > /etc/ld.so.conf.d/bline-tbb.conf && test -s /etc/ld.so.conf.d/bline-tbb.conf && ldconfig
+ENV NEO_DIR=/opt/neo-26.44.40734.8
+RUN scripts/b70/get-neo-26.44.sh && mkdir -p /opt/neo-bin && printf '%s\n' '#!/bin/sh' 'export LD_LIBRARY_PATH="$NEO_DIR/root/usr/lib/x86_64-linux-gnu:$NEO_DIR/root/usr/local/lib:${LD_LIBRARY_PATH:-}"' 'exec "$NEO_DIR/root/usr/bin/ocloc-26.44.1" "$@"' > /opt/neo-bin/ocloc && chmod 755 /opt/neo-bin/ocloc
+RUN ["/bin/bash", "-c", "source scripts/oneapi-env.sh && export PATH=/opt/neo-bin:$PATH LD_LIBRARY_PATH=$(head -1 /etc/ld.so.conf.d/bline-tbb.conf):$LD_LIBRARY_PATH && cmake -S . -B build -G Ninja -DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DXENITHIUM_BUILD_REV=f5a759a1249cbe566c1325f4b8aca3c8525b7610 -DXENITHIUM_LINK_JOBS=3 -DXENITHIUM_BUILD_TESTS=ON -DXENITHIUM_NEMOCHONK=ON && cmake --build build -j 3 --target bline-server xenithium-probe xenithium-nemochonk xenithium-test-nemochonk-host xenithium-test-ple-host && ctest --test-dir build -R '^(nemochonk-host|ple-host)$' --no-tests=error --output-on-failure"]
+RUN printf '%s\n' '#!/bin/bash' 'source /opt/xenithium/scripts/oneapi-env.sh || exit 1' 'source /opt/xenithium/scripts/b70/env-neo.sh || exit 1' 'exec /opt/xenithium/build/bline-server "$@"' > /usr/local/bin/bline-server && chmod 755 /usr/local/bin/bline-server && bline-server --help
+CMD ["/bin/bash"]
