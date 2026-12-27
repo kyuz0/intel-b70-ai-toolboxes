@@ -1,0 +1,15 @@
+FROM docker.io/library/fedora@sha256:53d138f25f6738257c78553d51369b662efc0e0eb1cd1556a2fe0ad5a115be88
+# XeStrata xe0.2.23-4, Intel Level Zero and oneDNN runtime from the package's BUILD.json.
+# No optional NVIDIA or AMD libraries or model weights.
+ARG RPM=xestrata-contrib-cuda13.5-0.2.23-4.fc45.x86_64.rpm
+RUN cd /tmp && curl -fsSL --retry 4 -o "$RPM" "https://github.com/MistVVK/XeStrata/releases/download/xe0.2.23-4/$RPM" && \
+    echo "1ad30449cd5a62e0a6e411e16acb5c54252202ac73ee51d26c3603ac5c1ca810  $RPM" | sha256sum -c - && \
+    dnf -y --setopt=install_weak_deps=False install "./$RPM" oneapi-level-zero intel-level-zero intel-opencl OpenCL-ICD-Loader sudo shadow-utils libcap procps-ng util-linux && \
+    rm "$RPM" && dnf clean all
+# The image-only branch skips initialization of both text placement variables.
+RUN cd /usr/share/xestrata/serve && \
+    sed -i '/^        engine, vision, sampling_defaults = ImageOnlyEngine()/a\        groups = split_serve = None' server.py && \
+    echo 'c39d623d9dcdc00f9c7d27e4b209a5720cb409a470130d2ad05fe43985bc8563  server.py' | sha256sum -c -
+COPY --chmod=755 xestrata-images /usr/local/bin/
+LABEL com.github.containers.toolbox="true" org.opencontainers.image.version="xe0.2.23-4"
+CMD ["/bin/bash"]
