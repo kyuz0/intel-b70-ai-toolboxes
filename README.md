@@ -162,3 +162,6 @@ Run `xestrata-images --models ~/models/xestrata --port 8093` inside the toolbox 
 Qwen-Image-2.1-Turbo Q8_0 bundle in `qwen-image-2.1-turbo/`. The server binds to loopback
 and accepts `/v1/images/generations` and `/v1/images/edits`. Use `ONEAPI_DEVICE_SELECTOR=level_zero:0`
 to select the first Intel GPU. Editing requires additional VRAM for the reference images.
+
+The HTTP server stays online while the image worker exits after each job to return GPU memory
+to other workloads. On a dedicated GPU, add `--keep-warm` to reuse the worker and avoid its startup time.

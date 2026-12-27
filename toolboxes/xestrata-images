@@ -14,11 +14,13 @@ import qimage
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--models", type=Path, required=True, help="Parent of qwen-image-2.1-turbo")
 parser.add_argument("--port", type=int, default=8093)
+parser.add_argument("--keep-warm", action="store_true", help="Retain the worker between requests on a dedicated GPU")
 args = parser.parse_args()
 if not 1 <= args.port <= 65535:
     parser.error("port must be between 1 and 65535")
 images = qimage.image_config("Q8_0", Path("/usr/lib64/xestrata/engine/xestrata-image"),
                              args.models.resolve(), model="qwen-image-turbo", policy="keep")
+images["release_worker"] = not args.keep_warm
 # Hugging Face keeps the VAE in its repository subdirectory.
 vae = Path(images["vae"])
 if not vae.is_file():

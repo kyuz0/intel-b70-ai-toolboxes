@@ -10,6 +10,30 @@ RUN cd /tmp && curl -fsSL --retry 4 -o "$RPM" "https://github.com/MistVVK/XeStra
 RUN cd /usr/share/xestrata/serve && \
     sed -i '/^        engine, vision, sampling_defaults = ImageOnlyEngine()/a\        groups = split_serve = None' server.py && \
     echo 'c39d623d9dcdc00f9c7d27e4b209a5720cb409a470130d2ad05fe43985bc8563  server.py' | sha256sum -c -
+# In the image-only launcher, give back driver allocations between GPU turns.
+RUN python3 - <<'PYTHON'
+from hashlib import sha256
+from pathlib import Path
+path = Path("/usr/share/xestrata/serve/images.py")
+text = path.read_text()
+needle = "                    _give_back(svc, gen, policy, restore)\n                    gen.ledger_sync()"
+insert = """                    if gen.cfg.get("release_worker") and gen.engine.alive():
+                        # Wait for the process to release its USM allocations before the next GPU turn.
+                        with gen.lock:
+                            try:
+                                gen.engine.send("SHUTDOWN")
+                                if not gen.engine.ended.wait(60):
+                                    gen._say("image worker did not disconnect within 60 seconds")
+                            except ImageJobFailed as exc:
+                                gen._say(f"image worker shutdown: {exc}")
+                            finally:
+                                gen.engine.close()
+"""
+updated = text.replace(needle, insert + needle)
+if sha256(updated.encode()).hexdigest() != "d326e1533005ad0a05f0ef5f7c2042788c3fd702b945ce0833b852dc856bc6d9":
+    raise ValueError("Unexpected XeStrata image worker source")
+path.write_text(updated)
+PYTHON
 COPY --chmod=755 xestrata-images /usr/local/bin/
 LABEL com.github.containers.toolbox="true" org.opencontainers.image.version="xe0.2.23-4"
 CMD ["/bin/bash"]
