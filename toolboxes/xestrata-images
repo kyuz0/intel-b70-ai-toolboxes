@@ -1,0 +1,36 @@
+#!/usr/bin/python3
+"""Run the packaged XeStrata server with a pre-downloaded Qwen Image bundle."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+root = Path("/usr/share/xestrata")
+sys.path.insert(0, str(root / "tools/image"))
+import qimage
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--models", type=Path, required=True, help="Parent of qwen-image-2.1-turbo")
+parser.add_argument("--port", type=int, default=8093)
+args = parser.parse_args()
+if not 1 <= args.port <= 65535:
+    parser.error("port must be between 1 and 65535")
+images = qimage.image_config("Q8_0", Path("/usr/lib64/xestrata/engine/xestrata-image"),
+                             args.models.resolve(), model="qwen-image-turbo", policy="keep")
+# Hugging Face keeps the VAE in its repository subdirectory.
+vae = Path(images["vae"])
+if not vae.is_file():
+    images["vae"] = str(vae.parent / "vae" / vae.name)
+for key in ("diffusion_model", "vae", "llm", "vision"):
+    if not Path(images[key]).is_file():
+        parser.error(f"Missing {images[key]}")
+state = Path(tempfile.mkdtemp(prefix="xestrata-images-"))
+config = state / "image-only.json"
+config.write_text(json.dumps(dict(exe=None, args=[], cwd=str(state), image_only=True,
+                                  family="image-only", model_name="image-only",
+                                  log=str(state / "engine.log"), port=args.port,
+                                  images=images, image_models=None)))
+os.execv(sys.executable, [sys.executable, str(root / "serve/server.py"), "--engine", "xestrata",
+                          "--config", str(config), "--host", "127.0.0.1", "--port", str(args.port)])

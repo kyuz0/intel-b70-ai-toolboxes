@@ -150,3 +150,15 @@ You can build the containers yourself to customize packages or llama.cpp version
 cd toolboxes
 docker build -t llama-sycl -f Dockerfile.sycl .
 ```
+
+## XeStrata image generation and editing
+
+The Intel B70 toolbox `docker.io/kyuz0/intel-b70-ai-toolboxes:xestrata-sycl` packages
+[XeStrata xe0.2.23-4](https://github.com/MistVVK/XeStrata/tree/8fc72cc51b01231cdae0c8ae1bb81774c6835237)
+with the Intel GPU runtime. The [build recipe](toolboxes/Dockerfile.xestrata) initializes the
+text placement variables in image-only mode. Model files are separate.
+
+Run `xestrata-images --models ~/models/xestrata --port 8093` inside the toolbox with the
+Qwen-Image-2.1-Turbo Q8_0 bundle in `qwen-image-2.1-turbo/`. The server binds to loopback
+and accepts `/v1/images/generations` and `/v1/images/edits`. Use `ONEAPI_DEVICE_SELECTOR=level_zero:0`
+to select the first Intel GPU. Editing requires additional VRAM for the reference images.
